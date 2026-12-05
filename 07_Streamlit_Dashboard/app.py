@@ -1,596 +1,393 @@
-
 import streamlit as st
 import pandas as pd
 import plotly.express as px
 
-# =========================================================
-# PAGE CONFIGURATION
-# =========================================================
-st.set_page_config(
-    page_title="Amazon Customer Feedback Intelligence",
-    page_icon="📊",
-    layout="wide",
-    initial_sidebar_state="expanded"
-)
+st.set_page_config(page_title="Amazon Customer Feedback Intelligence", page_icon="📊", layout="wide")
 
-# =========================================================
-# PROFESSIONAL THEME
-# =========================================================
 st.markdown("""
 <style>
-    .stApp {
-        background-color: #F5F7FB;
-        color: #172B4D;
-    }
-
-    .block-container {
-        max-width: 1500px;
-        padding-top: 1.8rem;
-        padding-bottom: 2rem;
-    }
-
-    h1 {
-        color: #142D4E;
-        font-weight: 750;
-        letter-spacing: -0.5px;
-    }
-
-    h2, h3 {
-        color: #1C3D63;
-        font-weight: 650;
-    }
-
-    div[data-testid="stMetric"] {
-        background: #FFFFFF;
-        border: 1px solid #E1E8F0;
-        border-radius: 14px;
-        padding: 18px 20px;
-        box-shadow: 0 3px 12px rgba(20, 45, 78, 0.05);
-    }
-
-    div[data-testid="stMetricLabel"] {
-        color: #5C6F85;
-        font-size: 14px;
-    }
-
-    div[data-testid="stMetricValue"] {
-        color: #142D4E;
-        font-weight: 700;
-    }
-
-    div[data-testid="stSidebar"] {
-        background-color: #EAF0F8;
-    }
-
-    div[data-testid="stAlert"] {
-        border-radius: 10px;
-    }
-
-    hr {
-        border-color: #DCE5F0;
-    }
+.stApp{background:#F4F7FB;color:#172B4D}
+.block-container{max-width:1500px;padding-top:1.3rem}
+h1,h2,h3{color:#153454}
+[data-testid="stMetric"]{background:white;border:1px solid #E3EAF2;border-radius:14px;padding:16px}
+[data-testid="stSidebar"]{background:#EAF0F7}
+.hero{background:linear-gradient(115deg,#153454,#1F5A82);padding:24px 28px;border-radius:18px;color:white;margin-bottom:18px}
+.hero h1{color:white;margin:0}.hero p{color:#DCEAF5;margin:5px 0 0}
+/* Keep the chat launcher fixed in the lower-right corner on every page. */
+div[data-testid="stPopover"]{position:fixed!important;right:28px!important;bottom:24px!important;z-index:999999!important;width:auto!important}
+div[data-testid="stPopover"] > button{border-radius:28px!important;background:#153454!important;color:white!important;border:0!important;box-shadow:0 4px 16px rgba(21,52,84,.28)!important;padding:10px 18px!important;font-weight:600!important}
+div[data-testid="stPopoverBody"]{width:360px!important;max-width:calc(100vw - 32px)!important;max-height:70vh!important;overflow-y:auto!important}
 </style>
 """, unsafe_allow_html=True)
 
-# =========================================================
-# CATEGORY DATA
-# Counts and ratings from MySQL validation.
-# =========================================================
+# Summary snapshot from previously completed SQL analysis; not a live MySQL connection.
 ratings = pd.DataFrame({
-    "Category": [
-        "Books", "Grocery", "Ebook", "Beauty", "Electronics"
-    ],
-    "Reviews": [
-        100100, 180018, 100100, 127483, 153672
-    ],
-    "Rated Reviews": [
-        100084, 180001, 100082, 127483, 153672
-    ],
-    "Average Rating": [
-        4.34, 4.17, 4.11, 3.96, 3.59
-    ]
+    "Category":["Books","Grocery","Ebook","Beauty","Electronics"],
+    "Reviews":[100100,180018,100100,127483,153672],
+    "Rated Reviews":[100084,180001,100082,127483,153672],
+    "Average Rating":[4.34,4.17,4.11,3.96,3.59],
 })
-
-# Sentiment percentages from the latest SQL result.
-# Grocery has 17 records with missing sentiment.
 sentiment = pd.DataFrame({
-    "Category": [
-        "Books", "Grocery", "Ebook", "Beauty", "Electronics"
-    ],
-    "Positive": [83.56, 77.63, 76.98, 71.23, 60.41],
-    "Neutral": [10.00, 7.77, 13.79, 8.07, 10.07],
-    "Negative": [6.45, 14.59, 9.23, 20.71, 29.52]
+    "Category":["Books","Grocery","Ebook","Beauty","Electronics"],
+    "Positive":[83.56,77.63,76.98,71.23,60.41],
+    "Neutral":[10.00,7.77,13.79,8.07,10.07],
+    "Negative":[6.45,14.59,9.23,20.71,29.52],
 })
-
 negative_counts = pd.DataFrame({
-    "Category": [
-        "Books", "Grocery", "Ebook", "Beauty", "Electronics"
-    ],
-    "Negative Reviews": [
-        6455, 26269, 9239, 26397, 45362
-    ]
+    "Category":["Books","Grocery","Ebook","Beauty","Electronics"],
+    "Negative Reviews":[6455,26269,9239,26397,45362],
 })
-
-# Keyword mention counts from earlier SQL analysis.
-# These are not unique complaint counts.
-issue_data = pd.DataFrame({
-    "Category": ["Beauty", "Books", "Ebook", "Electronics"],
-    "Quality Mentions": [1368, 218, 121, 5964],
-    "Product Condition Mentions": [1308, 59, 88, 4787],
-    "Authenticity Mentions": [355, 42, 47, 543],
-    "Price Issue Mentions": [1329, 332, 356, 6339]
+issues = pd.DataFrame({
+    "Category":["Beauty","Books","Ebook","Electronics"],
+    "Quality Mentions":[1368,218,121,5964],
+    "Product Condition Mentions":[1308,59,88,4787],
+    "Authenticity Mentions":[355,42,47,543],
+    "Price Issue Mentions":[1329,332,356,6339],
 })
-
-# Verified overall database metrics.
 TOTAL_REVIEWS = 661373
-UNIQUE_PRODUCTS = 255229
+UNIQUE_PRODUCTS = 255351
 UNIQUE_CUSTOMERS = 423006
-OVERALL_AVERAGE_RATING = 4.01
 
-# =========================================================
-# SIDEBAR NAVIGATION
-# =========================================================
-st.sidebar.title("Amazon Feedback")
+st.sidebar.markdown("## 📊 Amazon Feedback")
 st.sidebar.caption("Customer Intelligence Platform")
 st.sidebar.divider()
-
-page = st.sidebar.radio(
-    "Navigate",
-    [
-        "Executive Overview",
-        "Sentiment Intelligence",
-        "Product Issues",
-        "Business Insights"
-    ],
-    key="dashboard_page"
-)
-
+pages = [
+    "Executive Overview", "Category Analysis", "Customer Feedback Analysis",
+    "Product Insights", "Business Recommendations",
+    "Seller / Brand / Manufacturer", "Data Coverage & Limitations"
+]
+page = st.sidebar.radio("DASHBOARD NAVIGATION", pages)
 st.sidebar.divider()
-
-selected_categories = st.sidebar.multiselect(
-    "Filter by category",
-    options=ratings["Category"].tolist(),
-    default=ratings["Category"].tolist(),
-    key="category_filter"
-)
-
-st.sidebar.caption(
-    "Dataset: 661,373 customer reviews across 5 categories"
-)
-
-if not selected_categories:
-    st.warning("Select at least one category in the sidebar.")
+selected = st.sidebar.multiselect("Filter categories", ratings.Category.tolist(), default=ratings.Category.tolist())
+st.sidebar.caption("661,373 review records | 5 categories")
+if not selected:
+    st.warning("Select at least one category.")
     st.stop()
 
-filtered_ratings = ratings[
-    ratings["Category"].isin(selected_categories)
-].copy()
+r = ratings[ratings.Category.isin(selected)].copy()
+s = sentiment[sentiment.Category.isin(selected)].copy()
+n = negative_counts[negative_counts.Category.isin(selected)].copy()
+i = issues[issues.Category.isin(selected)].copy()
+review_total = int(r.Reviews.sum())
+rated_total = int(r["Rated Reviews"].sum())
+avg_rating = (r["Average Rating"] * r["Rated Reviews"]).sum() / rated_total if rated_total else 0
 
-filtered_sentiment = sentiment[
-    sentiment["Category"].isin(selected_categories)
-].copy()
+st.markdown("""
+<div class="hero">
+<h1>Amazon Customer Feedback Intelligence</h1>
+<p>Turn customer reviews into meaningful product and business insights.</p>
+</div>
+""", unsafe_allow_html=True)
 
-filtered_negative = negative_counts[
-    negative_counts["Category"].isin(selected_categories)
-].copy()
+# Floating chat popover is available across every dashboard page.
+if "chat_history" not in st.session_state:
+    st.session_state.chat_history = []
 
-filtered_issues = issue_data[
-    issue_data["Category"].isin(selected_categories)
-].copy()
+with st.popover("💬 AI Chat", help="Open the customer feedback assistant"):
+    st.markdown("#### Customer Feedback Assistant")
+    st.caption("Demo mode — responses use the current category summary. Gemini/API is not connected.")
+    chat_area = st.container(height=260)
+    with chat_area:
+        for role, message in st.session_state.chat_history:
+            with st.chat_message(role):
+                st.markdown(message)
+    with st.form("floating_chat_form", clear_on_submit=True):
+        question = st.text_input("Ask about customer feedback", placeholder="e.g. Which category has the most negative feedback?")
+        send = st.form_submit_button("Send", use_container_width=True)
+    if send and question.strip():
+        st.session_state.chat_history.append(("user", question.strip()))
+        q = question.lower()
+        if any(w in q for w in ["negative", "complaint", "problem"]):
+            row = s.loc[s.Negative.idxmax()]
+            answer = f"{row.Category} has the highest negative sentiment among the selected categories ({row.Negative:.2f}%). Inspect the original negative reviews to identify recurring causes; the summary alone cannot confirm root causes."
+        elif any(w in q for w in ["rating", "satisfied", "highest"]):
+            row = r.loc[r["Average Rating"].idxmax()]
+            answer = f"{row.Category} has the highest average rating among the selected categories ({row['Average Rating']:.2f}/5)."
+        elif any(w in q for w in ["positive", "sentiment", "compare"]):
+            answer = "\n".join(f"{x.Category}: {x.Positive:.2f}% positive, {x.Negative:.2f}% negative" for x in s.itertuples())
+        else:
+            answer = "Prioritise recurring quality, product-condition, authenticity and pricing concerns, then validate them against individual customer reviews."
+        st.session_state.chat_history.append(("assistant", answer))
+        st.rerun()
+    if st.session_state.chat_history and st.button("Clear chat", key="clear_floating_chat", use_container_width=True):
+        st.session_state.chat_history = []
+        st.rerun()
 
-# =========================================================
-# DYNAMIC SELECTED-CATEGORY METRICS
-# =========================================================
-selected_reviews = int(filtered_ratings["Reviews"].sum())
-selected_rated_reviews = int(filtered_ratings["Rated Reviews"].sum())
-
-# Weighted average based on category averages and rated review counts.
-# Category averages are rounded in the supplied SQL results.
-if selected_rated_reviews > 0:
-    selected_average_rating = (
-        filtered_ratings["Average Rating"]
-        * filtered_ratings["Rated Reviews"]
-    ).sum() / selected_rated_reviews
-else:
-    selected_average_rating = 0
-
-# =========================================================
-# SHARED HEADER
-# =========================================================
-st.title("Amazon Customer Feedback Intelligence")
-st.caption(
-    "Customer Review Analytics | Business Intelligence Dashboard"
-)
-
-# =========================================================
-# PAGE 1: EXECUTIVE OVERVIEW
-# =========================================================
 if page == "Executive Overview":
-
     st.subheader("Executive Overview")
-    st.write(
-        "Explore customer feedback and category performance using "
-        "the category filter in the sidebar."
-    )
-
-    k1, k2, k3, k4 = st.columns(4)
-
-    k1.metric("Selected Reviews", f"{selected_reviews:,}")
-    k2.metric(
-        "Selected Average Rating",
-        f"{selected_average_rating:.2f} / 5"
-    )
-    k3.metric("Unique Products", f"{UNIQUE_PRODUCTS:,}")
-    k4.metric("Unique Customers", f"{UNIQUE_CUSTOMERS:,}")
-
-    st.caption(
-        "Review count and average rating respond to the category filter. "
-        "Unique products and customers show overall-dataset totals."
-    )
-
-    st.divider()
-
-    left, right = st.columns(2)
-
+    st.write("A high-level view of customer feedback, satisfaction and category performance.")
+    c1,c2,c3,c4 = st.columns(4)
+    c1.metric("Selected Reviews",f"{review_total:,}")
+    c2.metric("Average Rating",f"{avg_rating:.2f} / 5")
+    c3.metric("Unique Products",f"{UNIQUE_PRODUCTS:,}")
+    c4.metric("Unique Customers",f"{UNIQUE_CUSTOMERS:,}")
+    st.caption("Review count and average rating respond to the category filter. Product and customer counts are overall dataset-level figures.")
+    left,right=st.columns(2)
     with left:
-        st.markdown("### Average Rating by Category")
-
-        rating_plot = filtered_ratings.sort_values(
-            "Average Rating", ascending=True
-        )
-
-        fig_rating = px.bar(
-            rating_plot,
-            x="Average Rating",
-            y="Category",
-            orientation="h",
-            text="Average Rating",
-            color="Average Rating",
-            color_continuous_scale=["#C8DDF3", "#174A7E"],
-            range_x=[0, 5],
-            hover_data=["Reviews"]
-        )
-
-        fig_rating.update_traces(
-            texttemplate="%{text:.2f}",
-            textposition="outside",
-            cliponaxis=False
-        )
-
-        fig_rating.update_layout(
-            coloraxis_showscale=False,
-            xaxis_title="Average Rating (out of 5)",
-            yaxis_title="",
-            margin=dict(l=5, r=35, t=20, b=10)
-        )
-
-        st.plotly_chart(
-            fig_rating,
-            width="stretch",
-            key="overview_rating"
-        )
-
+        st.markdown("### Average rating by category")
+        fig=px.bar(r.sort_values("Average Rating"),x="Average Rating",y="Category",orientation="h",
+                   text="Average Rating",color="Average Rating",color_continuous_scale=["#B9D6EA","#174A7E"],range_x=[0,5])
+        fig.update_traces(texttemplate="%{text:.2f}",textposition="outside")
+        fig.update_layout(coloraxis_showscale=False,xaxis_title="Rating out of 5",yaxis_title="")
+        st.plotly_chart(fig,use_container_width=True)
     with right:
-        st.markdown("### Review Volume by Category")
+        st.markdown("### Review volume by category")
+        fig=px.bar(r.sort_values("Reviews",ascending=False),x="Category",y="Reviews",text="Reviews",
+                   color="Reviews",color_continuous_scale=["#B9D6EA","#174A7E"])
+        fig.update_traces(texttemplate="%{text:,.0f}",textposition="outside")
+        fig.update_layout(coloraxis_showscale=False,xaxis_title="",yaxis_title="Reviews")
+        st.plotly_chart(fig,use_container_width=True)
+    st.markdown("### Category performance snapshot")
+    st.dataframe(r.merge(s,on="Category",how="left").round(2),hide_index=True,use_container_width=True)
 
-        volume_plot = filtered_ratings.sort_values(
-            "Reviews", ascending=False
+elif page == "Category Analysis":
+    st.subheader("Category-wise Feedback Analysis")
+    st.write("Compare ratings, review volume and sentiment distribution.")
+    long=s.melt(id_vars="Category",var_name="Sentiment",value_name="Percentage")
+    fig=px.bar(long,x="Category",y="Percentage",color="Sentiment",barmode="stack",text="Percentage",
+               color_discrete_map={"Positive":"#16856B","Neutral":"#E5A93D","Negative":"#D9534F"})
+    fig.update_traces(texttemplate="%{text:.1f}%",textposition="inside")
+    fig.update_layout(yaxis=dict(range=[0,100]),yaxis_title="Share of reviews (%)",xaxis_title="")
+    st.plotly_chart(fig,use_container_width=True)
+    st.markdown("### Category comparison")
+    st.dataframe(r.merge(s,on="Category",how="left").round(2),hide_index=True,use_container_width=True)
+    st.info("Grocery has 17 records with missing sentiment labels; percentages use total reviews as the denominator.")
+
+elif page == "Customer Feedback Analysis":
+    st.subheader("Customer Feedback Analysis")
+    st.write("Explore positive customer experiences and negative feedback signals side by side.")
+
+    positive_tab, negative_tab = st.tabs(["😊 Positive Feedback", "⚠️ Negative Feedback"])
+
+    with positive_tab:
+        st.markdown("### Where customers are more satisfied")
+        pos = s[["Category", "Positive"]].sort_values("Positive", ascending=False)
+        top_pos = pos.iloc[0]
+        a, b = st.columns(2)
+        a.metric("Highest positive sentiment", top_pos.Category)
+        b.metric("Positive sentiment share", f"{top_pos.Positive:.2f}%")
+        fig = px.bar(
+            pos, x="Category", y="Positive", text="Positive", color="Positive",
+            color_continuous_scale=["#B7E2D4", "#16856B"]
+        )
+        fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
+        fig.update_layout(
+            coloraxis_showscale=False, yaxis_title="Positive sentiment (%)",
+            xaxis_title="", yaxis=dict(range=[0, 100])
+        )
+        st.plotly_chart(fig, use_container_width=True)
+        st.markdown("**Business opportunities**")
+        st.markdown(
+            "- Identify categories with stronger satisfaction.\\n"
+            "- Review positive comments to understand valued product attributes.\\n"
+            "- Preserve strengths that consistently appear in customer feedback.\\n"
+            "- Compare positive feedback with negative themes before prioritising changes."
+        )
+        st.warning(
+            "Individual positive review text and topic extraction are not connected; "
+            "this view currently shows category-level sentiment only."
         )
 
-        fig_volume = px.bar(
-            volume_plot,
-            x="Category",
-            y="Reviews",
-            text="Reviews",
-            color="Reviews",
-            color_continuous_scale=["#B9D8F5", "#174A7E"]
+    with negative_tab:
+        st.markdown("### Categories needing closer attention")
+        top_neg = s.loc[s.Negative.idxmax()]
+        a, b = st.columns(2)
+        a.metric("Highest negative sentiment", top_neg.Category)
+        b.metric("Negative reviews in selected categories", f"{int(n['Negative Reviews'].sum()):,}")
+        left, right = st.columns(2)
+        with left:
+            fig = px.bar(
+                s.sort_values("Negative", ascending=False), x="Category", y="Negative",
+                text="Negative", color="Negative",
+                color_continuous_scale=["#F3C8C5", "#B83232"]
+            )
+            fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
+            fig.update_layout(
+                coloraxis_showscale=False, xaxis_title="",
+                yaxis_title="Negative sentiment (%)"
+            )
+            st.plotly_chart(fig, use_container_width=True)
+        with right:
+            fig = px.bar(
+                n.sort_values("Negative Reviews", ascending=False),
+                x="Category", y="Negative Reviews",
+                color="Negative Reviews",
+                color_continuous_scale=["#F3C8C5", "#B83232"]
+            )
+            fig.update_layout(
+                coloraxis_showscale=False, xaxis_title="", yaxis_title="Negative reviews"
+            )
+            st.plotly_chart(fig, use_container_width=True)
+
+        st.markdown("### Available complaint keyword indicators")
+        if not i.empty:
+            issue_long = i.melt(
+                id_vars="Category", var_name="Issue theme", value_name="Mentions"
+            )
+            fig = px.bar(
+                issue_long, x="Category", y="Mentions",
+                color="Issue theme", barmode="group"
+            )
+            fig.update_layout(xaxis_title="", yaxis_title="Keyword mentions")
+            st.plotly_chart(fig, use_container_width=True)
+            st.dataframe(i, hide_index=True, use_container_width=True)
+        st.caption(
+            "Keyword totals are mentions, not unique complaints or confirmed root causes. "
+            "Grocery issue counts were not available in the prior SQL results."
         )
 
-        fig_volume.update_traces(
-            texttemplate="%{text:,.0f}",
-            textposition="outside",
-            cliponaxis=False
-        )
+elif page == "Product Insights":
+    st.subheader("Product & Model-level Insights")
+    st.write("Intended drill-down for feedback on an individual product or model.")
+    st.warning("Product-level review drill-down is not connected. This app currently contains category summaries and keyword aggregates, not the complete review-level data needed to select a product and inspect its reviews.")
+    a,b,c=st.columns(3)
+    a.metric("Product records in product master",f"{UNIQUE_PRODUCTS:,}")
+    b.metric("Product title validation","In progress")
+    c.metric("Review-level drill-down","Not connected")
+    st.markdown("### Planned product view")
+    st.markdown("- Search by category and product ID.\n- Average rating and review volume.\n- Positive and negative sentiment split.\n- Common strengths and complaints.\n- Representative customer review excerpts.\n- Suggested areas for product improvement.")
+    st.info("Product titles were inconsistent in some categories during SQL validation. Show product names only after their mapping is verified.")
 
-        fig_volume.update_layout(
-            coloraxis_showscale=False,
-            xaxis_title="Category",
-            yaxis_title="Total Reviews",
-            margin=dict(l=5, r=15, t=20, b=10)
-        )
-
-        st.plotly_chart(
-            fig_volume,
-            width="stretch",
-            key="overview_volume"
-        )
-
-    st.divider()
-    st.markdown("### Category Summary")
-
-    summary = filtered_ratings.merge(
-        filtered_sentiment,
-        on="Category",
-        how="left"
-    )
-
-    st.dataframe(
-        summary,
-        hide_index=True,
-        width="stretch"
-    )
-
-# =========================================================
-# PAGE 2: SENTIMENT INTELLIGENCE
-# =========================================================
-elif page == "Sentiment Intelligence":
-
-    st.subheader("Sentiment Intelligence")
-    st.write(
-        "Compare positive, neutral, and negative sentiment "
-        "across the selected product categories."
-    )
-
-    st.info(
-        "Percentages use total reviews as the denominator. "
-        "Grocery has 17 missing sentiment labels, so its percentages "
-        "sum to slightly less than 100%."
-    )
-
-    sentiment_long = filtered_sentiment.melt(
-        id_vars="Category",
-        var_name="Sentiment",
-        value_name="Percentage"
-    )
-
-    sentiment_colors = {
-        "Positive": "#1976D2",
-        "Neutral": "#90CAF9",
-        "Negative": "#E53935"
-    }
-
-    fig_sentiment = px.bar(
-        sentiment_long,
-        x="Category",
-        y="Percentage",
-        color="Sentiment",
-        barmode="stack",
-        text="Percentage",
-        color_discrete_map=sentiment_colors,
-        category_orders={
-            "Sentiment": ["Positive", "Neutral", "Negative"]
-        }
-    )
-
-    fig_sentiment.update_traces(
-        texttemplate="%{text:.1f}%",
-        textposition="inside",
-        insidetextanchor="middle",
-        textfont_size=11
-    )
-
-    fig_sentiment.update_layout(
-        xaxis_title="Product Category",
-        yaxis_title="Percentage (%)",
-        yaxis=dict(range=[0, 100]),
-        legend_title="Sentiment",
-        uniformtext_minsize=9,
-        uniformtext_mode="hide",
-        margin=dict(l=10, r=10, t=30, b=10)
-    )
-
-    st.plotly_chart(
-        fig_sentiment,
-        width="stretch",
-        key="sentiment_distribution"
-    )
-
-    st.markdown("### Negative Review Comparison")
-
-    fig_negative = px.bar(
-        filtered_negative.sort_values(
-            "Negative Reviews", ascending=False
-        ),
-        x="Category",
-        y="Negative Reviews",
-        text="Negative Reviews",
-        color="Negative Reviews",
-        color_continuous_scale=["#F7B8B8", "#C62828"]
-    )
-
-    fig_negative.update_traces(
-        texttemplate="%{text:,.0f}",
-        textposition="outside",
-        cliponaxis=False
-    )
-
-    fig_negative.update_layout(
-        coloraxis_showscale=False,
-        xaxis_title="Product Category",
-        yaxis_title="Negative Review Count",
-        margin=dict(l=10, r=20, t=25, b=10)
-    )
-
-    st.plotly_chart(
-        fig_negative,
-        width="stretch",
-        key="sentiment_negative_count"
-    )
-
-    st.markdown("### Sentiment Data")
-
-    st.dataframe(
-        filtered_sentiment.round(2),
-        hide_index=True,
-        width="stretch"
-    )
-
-# =========================================================
-# PAGE 3: PRODUCT ISSUES
-# =========================================================
-elif page == "Product Issues":
-
-    st.subheader("Product Issue Analysis")
-
-    st.write(
-        "Explore keyword-based indicators of customer complaints "
-        "from the previous SQL analysis."
-    )
-
-    st.warning(
-        "Keyword counts are mention counts, not confirmed root causes "
-        "or necessarily unique reviews. Grocery issue counts are not "
-        "included because they were not available in the earlier results."
-    )
-
-    if filtered_issues.empty:
-        st.info(
-            "No keyword issue counts are available for the selected "
-            "categories in this prototype."
-        )
-    else:
-        issue_long = filtered_issues.melt(
-            id_vars="Category",
-            var_name="Issue Type",
-            value_name="Keyword Mentions"
-        )
-
-        fig_issues = px.bar(
-            issue_long,
-            x="Category",
-            y="Keyword Mentions",
-            color="Issue Type",
-            barmode="group",
-            color_discrete_sequence=[
-                "#174A7E", "#E76F51", "#2A9D8F", "#E9C46A"
-            ]
-        )
-
-        fig_issues.update_layout(
-            xaxis_title="Product Category",
-            yaxis_title="Keyword Mentions",
-            legend_title="Issue Type",
-            margin=dict(l=10, r=10, t=25, b=10)
-        )
-
-        st.plotly_chart(
-            fig_issues,
-            width="stretch",
-            key="product_issue_keywords"
-        )
-
-        st.markdown("### Keyword Mention Details")
-
-        st.dataframe(
-            filtered_issues,
-            hide_index=True,
-            width="stretch"
-        )
-
-    st.markdown("### Negative Review Volume")
-
-    st.dataframe(
-        filtered_negative.sort_values(
-            "Negative Reviews", ascending=False
-        ),
-        hide_index=True,
-        width="stretch"
-    )
-
-    st.caption(
-        "Connect this page to detailed negative-review SQL results "
-        "to support verified product-level recommendations."
-    )
-
-# =========================================================
-# PAGE 4: BUSINESS INSIGHTS
-# =========================================================
-elif page == "Business Insights":
-
+elif page == "Business Recommendations":
     st.subheader("Business Insights & Recommendations")
+    best=r.loc[r["Average Rating"].idxmax()]
+    lowest=r.loc[r["Average Rating"].idxmin()]
+    most_neg=s.loc[s.Negative.idxmax()]
+    a,b,c=st.columns(3)
+    a.metric("Highest-rated category",best.Category,f"{best['Average Rating']:.2f} / 5")
+    b.metric("Lowest-rated category",lowest.Category,f"{lowest['Average Rating']:.2f} / 5")
+    c.metric("Highest negative sentiment",most_neg.Category,f"{most_neg.Negative:.2f}%")
+    st.markdown("### Key findings")
+    st.markdown(f"**Strongest-rated:** {best.Category} has the highest average rating ({best['Average Rating']:.2f}/5) among selected categories.\n\n"
+                f"**Needs attention:** {lowest.Category} has the lowest average rating ({lowest['Average Rating']:.2f}/5). Review-level investigation is needed to identify causes.\n\n"
+                f"**Negative sentiment priority:** {most_neg.Category} has the highest negative sentiment ({most_neg.Negative:.2f}%).")
+    st.markdown("### Recommended business actions")
+    st.markdown("- **Product quality:** Investigate repeated quality-related feedback.\n"
+                "- **Product condition:** Review reports of damaged, defective or poorly packaged products.\n"
+                "- **Authenticity:** Validate authenticity-related concerns before drawing conclusions.\n"
+                "- **Customer experience:** Prioritise negative reviews marked helpful by other customers.\n"
+                "- **Continuous monitoring:** Track ratings and sentiment as new feedback becomes available.")
+    st.caption("Recommendations are category-level guidance, not confirmed product root causes.")
 
-    best_category = filtered_ratings.loc[
-        filtered_ratings["Average Rating"].idxmax()
-    ]
-
-    lowest_category = filtered_ratings.loc[
-        filtered_ratings["Average Rating"].idxmin()
-    ]
-
-    highest_negative = filtered_sentiment.loc[
-        filtered_sentiment["Negative"].idxmax()
-    ]
-
-    a, b, c = st.columns(3)
-
-    a.metric(
-        "Highest Average Rating",
-        best_category["Category"],
-        f'{best_category["Average Rating"]:.2f} / 5'
+elif page == "Seller / Brand / Manufacturer":
+    st.subheader("Seller, Brand & Manufacturer Intelligence")
+    st.write(
+        "Explore how customer feedback can be translated into business-level monitoring "
+        "for sellers, brands and manufacturers."
+    )
+    st.warning(
+        "Illustrative demo only: every entity name, relationship, rating, review count, "
+        "sentiment value and recommendation below is fictional. These are not actual "
+        "Amazon seller, brand or manufacturer records and must not be presented as verified findings."
     )
 
-    b.metric(
-        "Lowest Average Rating",
-        lowest_category["Category"],
-        f'{lowest_category["Average Rating"]:.2f} / 5'
+    demo_entities = pd.DataFrame([
+        {
+            "Seller": "Northstar Retail (Demo)",
+            "Brand": "BrightNest (Demo)",
+            "Manufacturer": "Orion Consumer Works (Demo)",
+            "Category": "Electronics",
+            "Demo Reviews": 1250,
+            "Average Rating": 3.8,
+            "Positive (%)": 68,
+            "Negative (%)": 24,
+            "Main Feedback Theme": "Packaging and product condition"
+        },
+        {
+            "Seller": "UrbanCart Online (Demo)",
+            "Brand": "PureGlow (Demo)",
+            "Manufacturer": "Aster Personal Care Labs (Demo)",
+            "Category": "Beauty",
+            "Demo Reviews": 980,
+            "Average Rating": 4.1,
+            "Positive (%)": 76,
+            "Negative (%)": 16,
+            "Main Feedback Theme": "Product performance"
+        },
+        {
+            "Seller": "PageTurn Marketplace (Demo)",
+            "Brand": "LearnLeaf (Demo)",
+            "Manufacturer": "Evergreen Media House (Demo)",
+            "Category": "Books",
+            "Demo Reviews": 760,
+            "Average Rating": 4.4,
+            "Positive (%)": 85,
+            "Negative (%)": 7,
+            "Main Feedback Theme": "Content quality and edition accuracy"
+        },
+    ])
+    st.markdown("### Example business-entity feedback overview")
+    st.dataframe(demo_entities, hide_index=True, use_container_width=True)
+
+    st.markdown("### Compare business entities")
+    entity_level = st.selectbox(
+        "Choose analysis level",
+        ["Seller", "Brand", "Manufacturer"],
+        key="demo_entity_level"
+    )
+    entity_col = entity_level
+    grouped = demo_entities.groupby(entity_col, as_index=False).agg(
+        {"Demo Reviews": "sum", "Average Rating": "mean",
+         "Positive (%)": "mean", "Negative (%)": "mean"}
+    )
+    left, right = st.columns(2)
+    with left:
+        fig = px.bar(
+            grouped, x=entity_col, y="Average Rating", text="Average Rating",
+            color="Average Rating", color_continuous_scale=["#B9D6EA", "#174A7E"],
+            range_y=[0, 5], title=f"Demo average rating by {entity_level.lower()}"
+        )
+        fig.update_traces(texttemplate="%{text:.1f}", textposition="outside")
+        fig.update_layout(coloraxis_showscale=False, xaxis_title="", yaxis_title="Rating / 5")
+        st.plotly_chart(fig, use_container_width=True)
+    with right:
+        sentiment_demo = grouped.melt(
+            id_vars=entity_col, value_vars=["Positive (%)", "Negative (%)"],
+            var_name="Feedback type", value_name="Share"
+        )
+        fig = px.bar(
+            sentiment_demo, x=entity_col, y="Share", color="Feedback type",
+            barmode="group", title=f"Demo sentiment by {entity_level.lower()}",
+            color_discrete_map={"Positive (%)": "#16856B", "Negative (%)": "#D9534F"}
+        )
+        fig.update_layout(xaxis_title="", yaxis_title="Illustrative share (%)")
+        st.plotly_chart(fig, use_container_width=True)
+
+    st.markdown("### How feedback can guide business action")
+    st.markdown(
+        "- **Seller:** Repeated delivery, packaging or fulfilment complaints can trigger "
+        "a seller operations review.\\n"
+        "- **Brand:** Repeated product-experience feedback can help a brand prioritise "
+        "product positioning, instructions or customer support.\\n"
+        "- **Manufacturer:** Verified defect or durability patterns can inform quality "
+        "control and manufacturing checks.\\n"
+        "- **Shared accountability:** A product issue may involve more than one party; "
+        "validate the supply-chain relationship and review evidence before assigning responsibility."
+    )
+    st.info(
+        "In the actual project dataset, verified seller, brand and manufacturer mappings "
+        "are not populated. Replace this demo table only after obtaining and validating "
+        "reliable entity-to-product relationships."
     )
 
-    c.metric(
-        "Highest Negative Percentage",
-        highest_negative["Category"],
-        f'{highest_negative["Negative"]:.2f}%'
-    )
+elif page == "Data Coverage & Limitations":
+    st.subheader("Data Coverage & Project Readiness")
+    readiness=pd.DataFrame({
+        "Analysis area":["Category-level review volume","Category-level average rating","Category-level sentiment",
+                        "Keyword issue indicators","Individual product review drill-down","Verified brand mapping",
+                        "Verified manufacturer mapping","Verified seller mapping","Floating chat assistant","Live MySQL connection"],
+        "Current status":["Available in summary snapshot","Available in summary snapshot","Available in summary snapshot",
+                          "Partially available","Not connected","Not populated","Not populated","Not populated",
+                          "Demo pop-up chat only — no generative AI/API","Not connected — static summary data"],
+    })
+    st.dataframe(readiness,hide_index=True,use_container_width=True)
+    st.markdown("### Important data notes")
+    st.markdown("- Dashboard values are a summary snapshot from previous SQL analysis; they do not refresh from MySQL.\n"
+                "- Keyword counts are mentions, not unique reviews or confirmed root causes.\n"
+                "- Grocery keyword issue counts were not available in the earlier result.\n"
+                "- Product-title mappings need validation before product-level conclusions.\n"
+                "- Seller, brand and manufacturer records must be sourced and verified before comparisons.")
+    st.success("The prototype demonstrates how review volume, ratings, sentiment and complaint indicators can help businesses identify categories for closer investigation.")
 
-    st.divider()
-    st.markdown("### Key Findings")
-
-    st.markdown(f"""
-    **1. Strongest-rated category**
-
-    {best_category['Category']} has the highest average rating among
-    the selected categories at {best_category['Average Rating']:.2f}/5.
-
-    **2. Category requiring attention**
-
-    {lowest_category['Category']} has the lowest average rating among
-    the selected categories at {lowest_category['Average Rating']:.2f}/5.
-    Detailed negative reviews should be investigated to understand the
-    underlying reasons before choosing corrective actions.
-
-    **3. Negative sentiment priority**
-
-    {highest_negative['Category']} has the highest negative sentiment
-    percentage among the selected categories at
-    {highest_negative['Negative']:.2f}%. Review complaint themes and
-    highly helpful negative reviews to identify potential priorities.
-    """)
-
-    st.markdown("### Recommended Actions")
-
-    st.markdown("""
-    - **Product quality:** Investigate repeated quality complaints
-      and distinguish isolated incidents from recurring patterns.
-    - **Product condition:** Examine reports of damaged or defective
-      products and determine where further investigation is needed.
-    - **Authenticity:** Review authenticity-related complaints
-      carefully before drawing conclusions.
-    - **Customer experience:** Examine highly helpful negative reviews
-      to understand issues other customers also found relevant.
-    - **Continuous monitoring:** Track category ratings and sentiment
-      consistently as new feedback becomes available.
-    """)
-
-    st.caption(
-        "Recommendations are based on category-level indicators. "
-        "Validate specific root causes using detailed review data."
-    )
-
-# =========================================================
-# FOOTER
-# =========================================================
 st.divider()
-
-st.caption(
-    "Amazon Customer Feedback Intelligence | "
-    "Analytics prototype | Source: completed SQL analysis"
-)
+st.caption("AI-Powered Customer Feedback Intelligence & Insight Generation System | Dashboard prototype | Amazon review dataset | Summary data from SQL analysis")
